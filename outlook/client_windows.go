@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/HealisticEngineer/outlook-mcp/htmltext"
 	"github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
 )
@@ -134,9 +135,13 @@ func (c *Client) CreateDraft(params DraftParams) (string, error) {
 		defer value.Clear()
 		item := value.ToIDispatch()
 		defer item.Release()
-		for _, field := range []struct{ name, value string }{
-			{"To", params.To}, {"Subject", params.Subject}, {"Body", params.Body},
-		} {
+		fields := []struct{ name, value string }{{"To", params.To}, {"Subject", params.Subject}}
+		if params.HTMLBody != "" {
+			fields = append(fields, struct{ name, value string }{"HTMLBody", htmltext.SanitizeDraft(params.HTMLBody)})
+		} else {
+			fields = append(fields, struct{ name, value string }{"Body", params.Body})
+		}
+		for _, field := range fields {
 			if _, err := oleutil.PutProperty(item, field.name, field.value); err != nil {
 				return fmt.Errorf("set draft %s: %w", field.name, err)
 			}
@@ -338,13 +343,20 @@ func emailFromItem(item *ole.IDispatch) (Email, error) {
 		name   string
 		target *string
 	}{
-		{"EntryID", &email.ID}, {"Subject", &email.Subject}, {"SenderEmailAddress", &email.Sender}, {"Body", &email.Body},
+		{"EntryID", &email.ID}, {"Subject", &email.Subject}, {"SenderEmailAddress", &email.Sender},
 	} {
 		*field.target, err = stringProperty(item, field.name)
 		if err != nil {
 			return Email{}, err
 		}
 	}
+	plainBody, err := stringProperty(item, "Body")
+	if err != nil {
+		return Email{}, err
+	}
+	// HTMLBody is optional; any failure falls back to the plain-text body.
+	htmlBody, _ := stringProperty(item, "HTMLBody")
+	email.Body = emailBody(htmlBody, plainBody)
 	unread, err := oleutil.GetProperty(item, "UnRead")
 	if err != nil {
 		return Email{}, fmt.Errorf("get UnRead: %w", err)

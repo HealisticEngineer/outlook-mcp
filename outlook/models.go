@@ -1,6 +1,10 @@
 package outlook
 
-import "time"
+import (
+	"time"
+
+	"github.com/HealisticEngineer/outlook-mcp/htmltext"
+)
 
 type Email struct {
 	ID       string    `json:"id"`
@@ -31,9 +35,18 @@ type SearchParams struct {
 }
 
 type DraftParams struct {
-	To      string `json:"to"`
-	Subject string `json:"subject"`
-	Body    string `json:"body"`
+	To       string `json:"to"`
+	Subject  string `json:"subject"`
+	Body     string `json:"body"`
+	HTMLBody string `json:"html_body"`
+}
+
+// emailBody prefers the HTML body converted to safe text and falls back to the plain-text body.
+func emailBody(htmlBody, plainBody string) string {
+	if text := htmltext.ToText(htmlBody); text != "" {
+		return text
+	}
+	return plainBody
 }
 
 type ReplyParams struct {

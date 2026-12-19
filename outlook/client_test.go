@@ -69,6 +69,17 @@ func TestDASLQueryBuilder(t *testing.T) {
 	}
 }
 
+func TestEmailBodyPrefersConvertedHTML(t *testing.T) {
+	if got := emailBody("<p>Hello</p><script>x()</script>", "plain"); got != "Hello" {
+		t.Errorf("emailBody html = %q", got)
+	}
+	for _, empty := range []string{"", "<script>x()</script>"} {
+		if got := emailBody(empty, "plain"); got != "plain" {
+			t.Errorf("emailBody(%q) = %q, want plain fallback", empty, got)
+		}
+	}
+}
+
 func TestUnreadRestriction(t *testing.T) {
 	if got, want := buildUnreadRestriction(), "[UnRead] = True"; got != want {
 		t.Errorf("buildUnreadRestriction() = %q, want %q", got, want)

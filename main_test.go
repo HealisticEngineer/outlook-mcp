@@ -39,6 +39,55 @@ func TestUntrustedEmailResultPreservesContentInMarkedEnvelope(t *testing.T) {
 	}
 }
 
+func TestDraftParamsBodyRequirements(t *testing.T) {
+	base := map[string]any{"to": "a@example.com", "subject": "Re: x"}
+	with := func(extra map[string]any) mcp.CallToolRequest {
+		arguments := map[string]any{}
+		for k, v := range base {
+			arguments[k] = v
+		}
+		for k, v := range extra {
+			arguments[k] = v
+		}
+		var request mcp.CallToolRequest
+		request.Params.Arguments = arguments
+		return request
+	}
+	tests := []struct {
+		name    string
+		extra   map[string]any
+		wantErr bool
+	}{
+		{"plain only", map[string]any{"body": "hi"}, false},
+		{"html only", map[string]any{"html_body": "<p>hi</p>"}, false},
+		{"neither", nil, true},
+		{"html with no allowed content", map[string]any{"html_body": "<script>x()</script>"}, true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := draftParams(with(test.extra))
+			if (err != nil) != test.wantErr {
+				t.Errorf("err = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestUserRequestedMustBeExplicitTrue(t *testing.T) {
+	for _, value := range []any{nil, false, "true", float64(1)} {
+		var request mcp.CallToolRequest
+		request.Params.Arguments = map[string]any{"user_requested": value}
+		if userRequested(request) == nil {
+			t.Errorf("userRequested accepted %#v", value)
+		}
+	}
+	var request mcp.CallToolRequest
+	request.Params.Arguments = map[string]any{"user_requested": true}
+	if err := userRequested(request); err != nil {
+		t.Errorf("userRequested rejected true: %v", err)
+	}
+}
+
 func TestUnreadListParams(t *testing.T) {
 	tests := []struct {
 		name      string

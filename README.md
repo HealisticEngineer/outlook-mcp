@@ -17,7 +17,7 @@ Outlook MCP is a local Windows [Model Context Protocol](https://modelcontextprot
 This server is deliberately limited to **email reading, draft creation, and message read-status updates**:
 
 - It has no email send, delete, move, or forward operation and does not call Outlook's `Send` method.
-- It marks a message as read only through the explicit `mark_email_as_read` tool; the email triage agent calls that tool only after its associated draft is saved.
+- It marks a message as read only through the explicit `mark_email_as_read` tool (the email triage agent calls it only after its associated draft is saved) or `mark_email_as_read_on_request`, which requires the human user's explicit request.
 - It uses the interactive user's existing local MAPI profile; it does not use Microsoft Graph, OAuth, API keys, or external credentials.
 - Knowledge-base reads accept only paths relative to the configured knowledge-base root.
 - Knowledge-base writes are limited to `.md` files under `OUTLOOK_MCP_KB_DIR`; absolute paths, traversal attempts, and symlinked target paths are rejected.
@@ -85,9 +85,10 @@ Default documents are compiled into the executable under `defaults/`. A local fi
 | Tool | Parameters | Description |
 | --- | --- | --- |
 | `list_unread_emails` | `limit`, `offset` | Lists metadata summaries from the newest 2,000 unread emails in the default Inbox, newest first. `limit` defaults to 5; use `read_email` to retrieve a message body. |
-| `read_email` | `id` (required) | Reads an email by its Outlook `EntryID`. |
+| `read_email` | `id` (required) | Reads an email by its Outlook `EntryID`. The body is the HTML version converted to safe plain text (scripts, styles, hidden content, and remote images removed), falling back to the plain-text body. |
 | `mark_email_as_read` | `id` (required) | Marks an email as read after its reply draft was saved. |
-| `create_draft` | `to`, `subject`, `body` (required) | Creates and saves an Outlook draft. It never sends email. |
+| `mark_email_as_read_on_request` | `id`, `user_requested` (both required) | Marks an email as read only when the human user explicitly asks; `user_requested` must be `true`. Never move, delete, or send. |
+| `create_draft` | `to`, `subject` (required); `body` and/or `html_body` | Creates and saves an Outlook draft. `html_body` is sanitized to basic formatting tags and http/https/mailto links. It never sends email. |
 | `search_emails` | `query`, `sender`, `start_date` | Searches up to 50 Inbox messages. Supply at least one parameter; `start_date` must be RFC3339, such as `2026-10-24T14:30:00Z`. |
 | `kb_list_docs` | None | Lists available Markdown document paths. |
 | `kb_search` | `query` (required) | Case-insensitively searches document paths and contents. |
